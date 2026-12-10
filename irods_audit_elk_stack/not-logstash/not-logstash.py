@@ -139,12 +139,24 @@ class ELKReader(MessagingHandler):
 		except Exception:
 			self.logger.exception('ES exception. body:\n%s', pformat(body_obj))
 
+	def on_connection_error(self, event):
+		self.logger.error('AMQP connection error %d: %s', event.connection.error, pformat(event.connection.remote_condition))
+
+	def on_link_error(self, event):
+		self.logger.error('AMQP link error: %s', pformat(event.link.remote_condition))
+
+	def on_session_error(self, event):
+		self.logger.error('AMQP session error: %s', pformat(event.session.remote_condition))
+
+	def on_transport_error(self, event):
+		self.logger.error('AMQP transport error: %s', pformat(event.transport.condition))
+
 def _main():
 	args = get_argparser().parse_args()
 
 	while True:
 		time.sleep(1)
-		Container(ELKReader("localhost:5672", "audit_messages", args.workarounds)).run()
+		Container(ELKReader("localhost:5672", "/queues/audit_messages", args.workarounds)).run()
 	return 0
 
 if __name__ == '__main__':

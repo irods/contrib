@@ -89,6 +89,12 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && \
     apt-get install -y \
         rabbitmq-server \
+        jq \
+    && \
+    curl -1sLf "https://api.github.com/repos/rabbitmq/rabbitmqadmin-ng/releases/latest" > /tmp/rabbitmqadmin-ng.json && \
+    curl -1sLf "$(jq -r '.assets[] | select(.name | endswith("_amd64.deb")).browser_download_url' /tmp/rabbitmqadmin-ng.json)" > /tmp/rabbitmqadmin.deb && \
+    apt-get install -y \
+        /tmp/rabbitmqadmin.deb \
     && \
     rm -rf /tmp/*
 
@@ -115,7 +121,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && \
     rm -rf /tmp/*
 
-# Install RabbitMQ plugins and create administrator account
+# Install RabbitMQ plugins, create administrator account, and create message queue
 RUN rabbitmq-plugins enable \
         rabbitmq_amqp1_0 \
         rabbitmq_management \
@@ -125,6 +131,7 @@ RUN rabbitmq-plugins enable \
     rabbitmqctl add_user test test && \
     rabbitmqctl set_user_tags test administrator && \
     rabbitmqctl set_permissions -p / test ".*" ".*" ".*" && \
+    rabbitmqadmin queues declare --name 'audit_messages' --durable true --auto-delete false && \
     /etc/init.d/rabbitmq-server stop
 
 # Elasticsearch init script and config files
